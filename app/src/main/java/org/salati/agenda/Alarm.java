@@ -1,12 +1,7 @@
 package org.salati.agenda;
 import android.app.*;import android.content.*;import android.media.*;import android.os.*;
 public class Alarm extends BroadcastReceiver {
- public void onReceive(Context c,Intent i){
- if("refresh".equals(i.getStringExtra("title"))){MainActivity.schedulePrayers(c);return;}
- NotificationManager n=c.getSystemService(NotificationManager.class);
- NotificationChannel ch=new NotificationChannel("reminders","Prayer and appointments",NotificationManager.IMPORTANCE_HIGH);
- ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());n.createNotificationChannel(ch);
- PendingIntent open=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
- n.notify(i.getIntExtra("id",0),new Notification.Builder(c,"reminders").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(i.getStringExtra("title")).setContentText("صلاتي ومواعيدي").setContentIntent(open).setAutoCancel(true).build());
- }
+ static final String PRAYER="prayer_alerts_v2",EVENT="agenda_alerts_v2";
+ static void channels(Context c){NotificationManager n=c.getSystemService(NotificationManager.class);for(String id:new String[]{PRAYER,EVENT}){NotificationChannel ch=new NotificationChannel(id,id.equals(PRAYER)?"الصلاة / Prières":"المواعيد / Agenda",NotificationManager.IMPORTANCE_HIGH);android.net.Uri sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);if(sound==null)sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);ch.setSound(sound,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());ch.enableVibration(true);ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);n.createNotificationChannel(ch);}}
+ public void onReceive(Context c,Intent i){String title=i.getStringExtra("title");int id=i.getIntExtra("id",0);if(id==199){MainActivity.schedulePrayers(c);return;}MainActivity.prefs(c).edit().putLong("lastAlertAt",System.currentTimeMillis()).apply();channels(c);NotificationManager n=c.getSystemService(NotificationManager.class);if(!n.areNotificationsEnabled())return;String channel=id>=100&&id<190||id==190?PRAYER:EVENT;PendingIntent open=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);n.notify(id,new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText("صلاتي ومواعيدي").setCategory(Notification.CATEGORY_ALARM).setContentIntent(open).setAutoCancel(true).build());}
 }
