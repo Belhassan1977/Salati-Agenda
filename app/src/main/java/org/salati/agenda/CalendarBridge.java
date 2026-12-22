@@ -1,0 +1,9 @@
+package org.salati.agenda;
+import android.content.*;import android.database.Cursor;import android.net.Uri;import android.provider.CalendarContract;import java.time.*;import java.util.*;
+class CalendarBridge {
+ static class Cal{long id;String name;Cal(long i,String n){id=i;name=n;}}
+ static class Event{long id,begin;boolean allDay;String source,title,place;}
+ static ArrayList<Cal> calendars(Context c){ArrayList<Cal> out=new ArrayList<>();try(Cursor q=c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,new String[]{"_id","calendar_displayName","account_name","account_type"},null,null,null)){if(q!=null)while(q.moveToNext())out.add(new Cal(q.getLong(0),q.getString(1)+" · "+q.getString(2)+" ("+q.getString(3)+")"));}catch(Exception ignored){}return out;}
+ static ArrayList<Event> events(Context c,LocalDate from,LocalDate to){ArrayList<Event> out=new ArrayList<>();ZoneId z=ZoneId.systemDefault();long a=from.atStartOfDay(z).toInstant().toEpochMilli(),b=to.atStartOfDay(z).toInstant().toEpochMilli();HashMap<Long,String> names=new HashMap<>();for(Cal cal:calendars(c))if(MainActivity.prefs(c).getBoolean("cal"+cal.id,false))names.put(cal.id,cal.name);if(names.isEmpty())return out;Uri.Builder u=CalendarContract.Instances.CONTENT_URI.buildUpon();ContentUris.appendId(u,a);ContentUris.appendId(u,b);try(Cursor q=c.getContentResolver().query(u.build(),new String[]{"event_id","begin","end","title","eventLocation","allDay","calendar_id"},null,null,"begin ASC")){if(q!=null)while(q.moveToNext()){long cal=q.getLong(6);if(!names.containsKey(cal)||q.getLong(1)>=b||q.getLong(2)<=a)continue;Event e=new Event();e.id=q.getLong(0);e.begin=q.getLong(1);e.title=q.isNull(3)?"":q.getString(3);e.place=q.isNull(4)?"":q.getString(4);e.allDay=q.getInt(5)!=0;e.source=names.get(cal);out.add(e);}}catch(Exception ignored){}return out;}
+ static int count(Context c,LocalDate d){return events(c,d,d.plusDays(1)).size();}
+}
